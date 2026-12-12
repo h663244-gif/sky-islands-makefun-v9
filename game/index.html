@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky Islands — a floating-island maze game</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b2a44; font-family: system-ui, sans-serif; color: #eaf6ff; }
+  #app { max-width: 1280px; margin: 0 auto; padding: 6px 10px; }
+  header { display: flex; align-items: center; gap: 14px; padding: 4px 2px 6px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: 1px; color: #ffd23f; }
+  h1 span { color: #fff; font-size: 13px; letter-spacing: 0; font-weight: 400; }
+  .hud { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .pill { background: #123a5c; border: 1px solid #2e6b9e; border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .pill b { color: #ffd23f; }
+  .pill.gusting { background: #b3541e; border-color: #ffd23f; }
+  #wind-bar { width: 110px; height: 8px; background: #123a5c; border-radius: 4px; overflow: hidden; align-self: center; border: 1px solid #2e6b9e; }
+  #wind-bar-fill { height: 100%; width: 0%; background: #7ec8f2; }
+  #wind-bar-fill.gusting { background: #ffd23f; }
+  #main { display: flex; gap: 10px; }
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; height: 548px; background: #7ec8f2; border-radius: 10px; overflow: hidden; border: 2px solid #2e6b9e; }
+  #maze-canvas { display: block; }
+  #pause-badge { display: none; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(11,42,68,.9); padding: 6px 14px; border-radius: 999px; font-weight: 800; }
+  #sidebar { width: 236px; flex: 0 0 236px; background: #123a5c; border-radius: 10px; padding: 8px; border: 1px solid #2e6b9e; }
+  #sidebar h2 { margin: 2px 0 6px; font-size: 13px; letter-spacing: 1px; color: #ffd23f; }
+  #minimap-box { width: 218px; height: 218px; background: #0b2a44; border-radius: 6px; overflow: hidden; }
+  #minimap-canvas { display: block; }
+  #level-note { font-size: 12px; line-height: 1.45; margin: 8px 0 4px; min-height: 34px; }
+  #key-legend { font-size: 11px; line-height: 1.4; color: #bcd9ef; margin: 0 0 8px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  button { background: #ffd23f; color: #3a2c12; border: 0; border-radius: 7px; padding: 7px 4px; font-weight: 800; font-size: 12px; cursor: pointer; }
+  button:hover { background: #ffe27a; }
+  footer { font-size: 12px; color: #bcd9ef; padding: 6px 2px 0; }
+  #overlay { display: none; position: fixed; inset: 0; background: rgba(6,26,44,.72); align-items: center; justify-content: center; z-index: 10; }
+  #overlay-card { background: #123a5c; border: 2px solid #ffd23f; border-radius: 12px; padding: 26px 30px; max-width: 520px; text-align: center; }
+  #overlay-title { margin: 0 0 10px; color: #ffd23f; }
+  #overlay-body { margin: 0 0 16px; line-height: 1.5; }
+  #overlay-button { font-size: 15px; padding: 10px 22px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>☁️ SKY ISLANDS <span>— ride the wind, gather feathers, open the Sky Gate</span></h1>
+    <div class="hud">
+      <span class="pill" id="hud-level">ISLAND 1 / 6</span>
+      <span class="pill">⏱ TIME <b id="hud-time">00:00</b></span>
+      <span class="pill">MOVES <b id="hud-moves">0</b></span>
+      <span class="pill">FEATHERS <b id="hud-feathers">0/3 🪶</b></span>
+      <span class="pill">MAP <b id="hud-map">0%</b></span>
+      <span class="pill" id="hud-wind">→ EAST calm</span>
+      <span id="wind-bar" title="Wind cycle"><span id="wind-bar-fill" style="display:block"></span></span>
+    </div>
+  </header>
+  <div id="main">
+    <div id="stage">
+      <canvas id="maze-canvas" aria-label="Sky Islands maze: floating islands, a golden Sky Gate exit, feathers, jump pads and rope bridges"></canvas>
+      <div id="pause-badge">⏸ PAUSED — press P to sail on</div>
+    </div>
+    <aside id="sidebar">
+      <h2>🗺 SKY MAP — FILLS AS YOU EXPLORE</h2>
+      <div id="minimap-box"><canvas id="minimap-canvas"></canvas></div>
+      <p id="level-note"></p>
+      <p id="key-legend"></p>
+      <div class="btns">
+        <button id="btn-new" type="button">New Sky</button>
+        <button id="btn-hint" type="button">Hint +5s</button>
+        <button id="btn-restart" type="button">Restart</button>
+        <button id="btn-pause" type="button">Pause</button>
+        <button id="btn-sound" type="button">Sound: ON</button>
+        <button id="btn-next" type="button">Next →</button>
+      </div>
+    </aside>
+  </div>
+  <footer>Move: Arrow keys / WASD &nbsp;·&nbsp; Click any reachable island to walk there &nbsp;·&nbsp; R restart · N new sky · H hint · P pause &nbsp;·&nbsp; Wind gusts push you sideways — jump pads (⇈) leap the cloud gaps, pressure plates (●) raise the rope bridges, and every feather opens the golden EXIT gate.</footer>
+</div>
+<div id="overlay"><div id="overlay-card"><h2 id="overlay-title"></h2><p id="overlay-body"></p><button id="overlay-button" type="button"></button></div></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
